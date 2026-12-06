@@ -12,6 +12,14 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0e1e50">
+<link rel="icon" type="image/png" href="icons/favicon-64.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="سجل الدرجات">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;900&family=Amiri:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -12690,6 +12698,47 @@ function pfDoc(forPrint){
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',function(){ setTimeout(daily,3000); }); else setTimeout(daily,3000);
 })();
 /* ═══════ /إحصائيات الاستخدام ═══════ */
+</script>
+<script>
+/* ═══════ 📲 تثبيت التطبيق (إضافة فقط) ═══════
+   يظهر زر «ثبّت التطبيق» لما السجل مفتوح من الرابط (https) ومش متثبّت.
+   ويندوز/أندرويد: تثبيت بضغطة. آيفون: خطوات مصوّرة (أبل لا تسمح بالتثبيت التلقائي). */
+(function(){
+  if(location.protocol!=='https:') return;
+  try{ if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function(){}); }catch(e){}
+  var standalone=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
+  if(standalone) return;
+  var ua=navigator.userAgent||'', isIOS=/iPhone|iPad|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  var isAndroid=/Android/.test(ua), deferred=null, btn=null;
+  var css=document.createElement('style');
+  css.textContent='#pwa-btn{position:fixed;left:12px;bottom:58px;z-index:99990;display:flex;align-items:center;gap:8px;padding:11px 18px;border:none;border-radius:40px;background:linear-gradient(135deg,#e6c55a,#b8892a);color:#0b1733;font:800 15px Tajawal,Cairo,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.35);cursor:pointer}#pwa-btn i{font-style:normal;margin-inline-start:6px;opacity:.6;font-size:13px}'+
+   '#pwa-modal{position:fixed;inset:0;z-index:99995;background:rgba(3,8,25,.75);display:flex;align-items:center;justify-content:center;padding:16px}#pwa-modal .bx{background:#0f1a36;color:#e8edf8;border:1.5px solid rgba(230,197,90,.5);border-radius:20px;max-width:430px;width:100%;padding:22px;font:500 16px/1.8 Tajawal,Cairo,sans-serif;direction:rtl}#pwa-modal h3{margin:0 0 10px;color:#e6c55a;font-size:20px}#pwa-modal ol{margin:0;padding-inline-start:22px}#pwa-modal li{margin-bottom:8px}#pwa-modal b{color:#e6c55a}#pwa-modal .nt{margin-top:12px;font-size:13.5px;color:#f3c26b;background:rgba(230,197,90,.08);border-radius:10px;padding:8px 10px}#pwa-modal button{margin-top:14px;width:100%;padding:11px;border:none;border-radius:12px;background:#e6c55a;color:#0b1733;font:800 16px Tajawal,sans-serif;cursor:pointer}@media print{#pwa-btn,#pwa-modal{display:none!important}}';
+  document.head.appendChild(css);
+  function modal(title,steps,note){
+    var m=document.createElement('div'); m.id='pwa-modal';
+    m.innerHTML='<div class="bx"><h3>'+title+'</h3><ol>'+steps.map(function(x){return '<li>'+x+'</li>';}).join('')+'</ol>'+(note?'<div class="nt">'+note+'</div>':'')+'<button type="button">تمام</button></div>';
+    m.addEventListener('click',function(e){ if(e.target===m||e.target.tagName==='BUTTON') m.remove(); });
+    document.body.appendChild(m);
+  }
+  var IOS_NOTE='⚠️ على الآيفون: التطبيق المثبّت له بيانات منفصلة عن سفاري. ثبّته الأول، وبعدين فعّل واكتب بياناتك من داخل التطبيق (أو انقلها بالنسخة الاحتياطية).';
+  function click(){
+    if(deferred){ deferred.prompt(); deferred.userChoice.then(function(c){ if(c&&c.outcome==='accepted'&&btn) btn.remove(); deferred=null; }); return; }
+    if(isIOS) return modal('📲 تثبيت السجل على الآيفون',['اضغط زر <b>المشاركة</b> ⬆️ أسفل الشاشة في سفاري (أو ⋯ ثم مشاركة).','انزل واختار <b>«إضافة إلى الشاشة الرئيسية»</b> ➕.','اضغط <b>«إضافة»</b> فوق — هتلاقي أيقونة التاج على الشاشة.'],IOS_NOTE);
+    if(isAndroid) return modal('📲 تثبيت السجل على الأندرويد',['افتح قائمة كروم <b>⋮</b> فوق.','اختار <b>«تثبيت التطبيق»</b> أو <b>«إضافة إلى الشاشة الرئيسية»</b>.','اضغط <b>«تثبيت»</b>.']);
+    modal('💻 تثبيت السجل على الكمبيوتر',['افتح الرابط من <b>Microsoft Edge</b> أو <b>Google Chrome</b>.','اضغط أيقونة التثبيت 🖥️⬇️ في آخر شريط العنوان، أو القائمة <b>⋯</b> ← <b>التطبيقات</b> ← <b>تثبيت هذا الموقع كتطبيق</b>.','هيتفتح في نافذة لوحده وتلاقيه في قائمة ابدأ وعلى سطح المكتب.']);
+  }
+  function show(){
+    if(btn||!document.body) return;
+    btn=document.createElement('button'); btn.id='pwa-btn'; btn.type='button';
+    btn.innerHTML='📲 ثبّت التطبيق<i title="إخفاء">✕</i>';
+    btn.addEventListener('click',function(e){ if(e.target.tagName==='I'){ btn.remove(); return; } click(); });
+    document.body.appendChild(btn);
+  }
+  window.addEventListener('beforeinstallprompt',function(e){ e.preventDefault(); deferred=e; show(); });
+  window.addEventListener('appinstalled',function(){ if(btn) btn.remove(); });
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',function(){ setTimeout(show,1200); }); else setTimeout(show,1200);
+})();
+/* ═══════ /تثبيت التطبيق ═══════ */
 </script>
 </body>
 </html>
