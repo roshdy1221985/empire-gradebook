@@ -12836,5 +12836,88 @@ function pfDoc(forPrint){
 })();
 /* ═══════ /التحقق من بيانات المعلم ═══════ */
 </script>
+<script>
+/* ═══════ 🔒 ربط اسم المعلم والمدرسة بالسجلات (إضافة فقط) ═══════
+   الاسم والمدرسة في الكشوف وملف الإنجاز = بيانات الدخول، ومقفولين.
+   التعديل بعد التسجيل برمز فتح من الدعم فقط. */
+(function(){
+  var LK='teacher_lock_v1', SEED='EMPIRE-T-26';
+  function T(){ try{ return JSON.parse(localStorage.getItem(TEACHER_KEY)||'null'); }catch(e){ return null; } }
+  function valid(t){ if(!t||typeof gvCheckTeacher!=='function') return false; var r=gvCheckTeacher(t); return !(r.name||r.school||r.subject); }
+  function bare(sc){ return String(sc||'').replace(/^\s*(ال)?(مدرسة|مدرسه)\s+/,'').trim(); }
+  window.gvUnlockCode=function(dev){ var s=String(dev||'').toUpperCase().replace(/[^A-Z0-9]/g,'')+'|EDIT|'+SEED, h=2166136261; for(var i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619)>>>0; } return ('000000'+h.toString(36).toUpperCase()).slice(-6); };
+  function apply(){
+    var t=T(); if(!valid(t)) return;
+    try{
+      if(typeof GB_DATA!=='undefined'&&GB_DATA){ GB_DATA.header=GB_DATA.header||{}; var ch=false;
+        if(GB_DATA.header['gb-teacher-name']!==t.name){ GB_DATA.header['gb-teacher-name']=t.name; ch=true; }
+        if(GB_DATA.header['gb-school']!==bare(t.school)){ GB_DATA.header['gb-school']=bare(t.school); ch=true; }
+        if(ch&&typeof gbSave==='function') gbSave(); }
+    }catch(e){}
+    try{
+      if(typeof PF!=='undefined'&&PF&&PF.profile&&(PF.profile.name!==t.name||PF.profile.school!==t.school)){ PF.profile.name=t.name; PF.profile.school=t.school; if(typeof pfSave==='function') pfSave(); }
+    }catch(e){}
+    lockInputs();
+  }
+  function lockOne(el,val){ if(!el) return; if(val!=null) el.value=val; el.readOnly=true; el.style.opacity='.85'; el.style.cursor='not-allowed'; el.title='🔒 مرتبط ببيانات الدخول — لا يمكن تغييره'; }
+  function lockInputs(){
+    var t=T(); if(!valid(t)) return;
+    lockOne(document.getElementById('gb-teacher-name'),t.name);
+    lockOne(document.getElementById('gb-school'),bare(t.school));
+    document.querySelectorAll('#section-portfolio input[onchange*="pfSetP(\'name\'"],#section-portfolio input[onchange*="pfSetP(\'school\'"]').forEach(function(el){ lockOne(el, /'name'/.test(el.getAttribute('onchange'))?t.name:t.school); });
+  }
+  function wrap(name,after){ try{ var o=window[name]; if(typeof o!=='function') return; window[name]=function(){ var r=o.apply(this,arguments); try{ after.apply(this,arguments); }catch(e){} return r; }; }catch(e){} }
+  wrap('gbSaveHeader',apply); wrap('gbLoadHeader',apply); wrap('gbInit',apply); wrap('pfLoad',apply); wrap('pfRender',lockInputs); wrap('showHub',apply); wrap('appNav',function(){ setTimeout(apply,50); });
+  try{ var oSet=window.pfSetP; if(typeof oSet==='function') window.pfSetP=function(k,v){ var t=T(); if(valid(t)&&(k==='name'||k==='school')) v=(k==='name'?t.name:t.school); return oSet.call(this,k,v); }; }catch(e){}
+  /* تحذير + تأكيد قبل الحفظ */
+  function warnBox(){
+    var box=document.querySelector('#gate-screen .gate-box'); if(!box||document.getElementById('gv-lockwarn')) return;
+    var w=document.createElement('div'); w.id='gv-lockwarn';
+    w.style.cssText='background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.45);color:#fecaca;border-radius:10px;padding:9px 11px;margin:4px 0 12px;font-size:13.5px;font-weight:700;line-height:1.7;text-align:right';
+    w.innerHTML='🔒 تنبيه مهم: اسمك واسم المدرسة سيظهران في كل السجلات والكشوف المطبوعة وملف الإنجاز <u>كما تكتبهما هنا</u>، ولا يمكن تغييرهما بعد الدخول.';
+    var btn=box.querySelector('.gate-btn'); if(btn) box.insertBefore(w,btn);
+  }
+  var oSave=window.saveTeacherData;
+  window.saveTeacherData=function(){
+    var d={name:(document.getElementById('td-name')||{}).value, school:(document.getElementById('td-school')||{}).value, subject:(document.getElementById('td-subject')||{}).value};
+    if(valid(d)){
+      var nm=d.name.replace(/\s+/g,' ').trim(), sc=d.school.replace(/\s+/g,' ').trim();
+      if(!confirm('🔒 تأكيد البيانات\n\nالاسم: '+nm+'\nالمدرسة: '+sc+'\n\nهيظهروا كده بالظبط في كل الكشوف والسجلات، ومش هتقدر تغيّرهم بعد كده.\nمتأكد إنهم صحيحين؟')) return;
+      var r=oSave.apply(this,arguments);
+      try{ localStorage.setItem(LK,'1'); }catch(e){}
+      apply(); return r;
+    }
+    return oSave.apply(this,arguments);
+  };
+  /* منع التعديل بعد القفل */
+  var oEdit=window.editTeacherData;
+  window.editTeacherData=function(){
+    var t=T();
+    if(!valid(t) || localStorage.getItem(LK)!=='1') return oEdit.apply(this,arguments);
+    var dev=(typeof empDeviceId==='function')?empDeviceId():'';
+    var m=document.createElement('div'); m.style.cssText='position:fixed;inset:0;z-index:99996;background:rgba(3,8,25,.78);display:flex;align-items:center;justify-content:center;padding:16px';
+    m.innerHTML='<div style="background:#0f1a36;color:#e8edf8;border:1.5px solid rgba(230,197,90,.5);border-radius:18px;max-width:420px;width:100%;padding:20px;font:500 15.5px/1.8 Tajawal,Cairo,sans-serif;direction:rtl;text-align:right">'+
+      '<h3 style="margin:0 0 8px;color:#e6c55a">🔒 بياناتك مقفولة</h3>'+
+      '<div>الاسم: <b>'+String(t.name).replace(/</g,'&lt;')+'</b><br>المدرسة: <b>'+String(t.school).replace(/</g,'&lt;')+'</b></div>'+
+      '<div style="margin:8px 0;font-size:14px;color:#cbd5e1">الاسم والمدرسة مرتبطين بكل سجلاتك ولا يمكن تغييرهم. لو في خطأ فعلاً، ابعت رقم جهازك للدعم وهيبعتلك <b>رمز فتح التعديل</b>.</div>'+
+      '<div style="font-family:monospace;direction:ltr;text-align:center;background:#0b1430;border-radius:8px;padding:6px;margin-bottom:8px">'+dev+'</div>'+
+      '<input id="gv-ucode" placeholder="رمز فتح التعديل" style="width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:1px solid #334;background:#0b1430;color:#fff;font-size:16px;text-align:center;direction:ltr">'+
+      '<div id="gv-uerr" style="color:#ff8a8a;font-size:13px;min-height:18px;margin-top:4px"></div>'+
+      '<div style="display:flex;gap:8px;margin-top:6px"><button id="gv-uok" style="flex:1;padding:10px;border:none;border-radius:10px;background:#e6c55a;color:#0b1733;font-weight:800;cursor:pointer">فتح التعديل</button>'+
+      '<a href="https://wa.me/96896690123?text='+encodeURIComponent('طلب رمز فتح تعديل البيانات في سجل الدرجات — رقم الجهاز: '+dev)+'" target="_blank" style="flex:1;padding:10px;border-radius:10px;background:#16a34a;color:#fff;font-weight:800;text-align:center;text-decoration:none">📱 اطلب الرمز</a>'+
+      '<button id="gv-ux" style="padding:10px 14px;border:none;border-radius:10px;background:#334155;color:#fff;cursor:pointer">إغلاق</button></div></div>';
+    document.body.appendChild(m);
+    m.querySelector('#gv-ux').onclick=function(){ m.remove(); };
+    m.querySelector('#gv-uok').onclick=function(){
+      var c=(m.querySelector('#gv-ucode').value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+      if(c&&c===gvUnlockCode(dev)){ try{ localStorage.removeItem(LK); }catch(e){} m.remove(); oEdit(); }
+      else m.querySelector('#gv-uerr').textContent='⚠️ الرمز غير صحيح';
+    };
+  };
+  function init(){ warnBox(); var t=T(); if(valid(t)&&!localStorage.getItem(LK)){ try{ localStorage.setItem(LK,'1'); }catch(e){} } apply(); }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',function(){ setTimeout(init,0); }); else init();
+})();
+/* ═══════ /ربط اسم المعلم والمدرسة ═══════ */
+</script>
 </body>
 </html>
