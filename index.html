@@ -9,7 +9,7 @@
 <meta property="og:title" content="سجل الدرجات الإلكتروني — أ. رشدي سيد">
 <meta property="og:description" content="رصد الدرجات والغياب وتحليل النتائج وملف الإنجاز في ملف واحد — يعمل بدون إنترنت على الكمبيوتر والآيفون">
 <meta property="og:image" content="https://roshdy1221985.github.io/empire-gradebook/preview.jpg">
-<meta property="og:image:width" content="630">
+<meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;900&family=Amiri:wght@400;700&display=swap" rel="stylesheet">
@@ -12651,6 +12651,45 @@ function pfDoc(forPrint){
 }
 /* ═══════ /ملف الإنجاز v2 ═══════ */
 
+</script>
+<script>
+/* ═══════ 📊 إحصائيات الاستخدام (إضافة فقط) ═══════
+   نبضة واحدة في اليوم + لحظة التفعيل، فقط لو الجهاز متصل بالإنترنت.
+   لا تُرسل أي درجات أو أسماء طلاب — فقط بيانات المعلم وعدد الشعب والطلاب. */
+(function(){
+  var API='https://math-empire22.onrender.com/api/gradebook/ping', K='gb_usage_ping_v1', VER='2026.12';
+  function plat(){ var u=navigator.userAgent||''; return /iPhone|iPad|iPod/.test(u)?'iOS':/Android/.test(u)?'Android':/Windows/.test(u)?'Windows':/Mac/.test(u)?'Mac':'Other'; }
+  function teacher(){ try{ return JSON.parse(localStorage.getItem(TEACHER_KEY)||'{}')||{}; }catch(e){ return {}; } }
+  function send(ev){
+    try{
+      if(navigator.onLine===false) return false;
+      var t=teacher(), g=(typeof GB_DATA!=='undefined'&&GB_DATA)||{}, h=g.header||{}, cl=g.classes||[], st=0;
+      cl.forEach(function(c){ st+=((c&&c.students)||[]).length; });
+      var d={dev:empDeviceId(), ev:ev, lic:!!(typeof empIsActivated==='function'&&empIsActivated()),
+        name:t.name||h['gb-teacher-name']||'', school:t.school||h['gb-school']||'', subject:t.subject||h['gb-subject']||'', gov:h['gb-gov']||'',
+        stage:g.stage||'', classes:cl.length, students:st, plat:plat(), src:(location.protocol==='file:'?'file':'web'), v:VER};
+      fetch(API,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain'},body:JSON.stringify(d),keepalive:true}).catch(function(){});
+      return true;
+    }catch(e){ return false; }
+  }
+  function daily(){
+    try{
+      var today=new Date().toISOString().slice(0,10), st={}; try{ st=JSON.parse(localStorage.getItem(K)||'{}')||{}; }catch(e){}
+      var hasName=!!teacher().name, lic=!!(typeof empIsActivated==='function'&&empIsActivated());
+      if(lic && !st.act){ if(send('activate')){ st.act=1; } }
+      if(st.day!==today){ if(send('open')){ st.day=today; st.named=hasName; } } else if(!st.named && hasName){ if(send('info')){ st.named=true; } }
+      localStorage.setItem(K,JSON.stringify(st));
+    }catch(e){}
+  }
+  try{
+    var _oa=window.empActivate;
+    if(typeof _oa==='function'){ window.empActivate=function(c){ var r=_oa.apply(this,arguments); if(r){ try{ var st=JSON.parse(localStorage.getItem(K)||'{}')||{}; if(send('activate')){ st.act=1; localStorage.setItem(K,JSON.stringify(st)); } }catch(e){} } return r; }; }
+  }catch(e){}
+  try{ var _oh=window.showHub; if(typeof _oh==='function'){ window.showHub=function(){ var r=_oh.apply(this,arguments); setTimeout(daily,1500); return r; }; } }catch(e){}
+  window.addEventListener('online',function(){ setTimeout(daily,2000); });
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',function(){ setTimeout(daily,3000); }); else setTimeout(daily,3000);
+})();
+/* ═══════ /إحصائيات الاستخدام ═══════ */
 </script>
 </body>
 </html>
