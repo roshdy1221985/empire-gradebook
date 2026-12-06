@@ -12740,5 +12740,101 @@ function pfDoc(forPrint){
 })();
 /* ═══════ /تثبيت التطبيق ═══════ */
 </script>
+<script>
+/* ═══════ ✅ التحقق من بيانات المعلم (إضافة فقط) ═══════
+   يمنع الأسماء الوهمية (حرف واحد، أرقام، حروف مكررة، «تجربة»...)
+   ويطلب من المستخدم القديم صاحب البيانات الناقصة إكمالها مرة واحدة. */
+(function(){
+  var TITLES=/^(أ|ا|م|د|ط)\s*[\.\/]\s*|^(الأستاذة?|الاستاذة?|أستاذة?|استاذة?|المعلمة?|الشيخ)\s+/;
+  var JUNK=['تجربة','تجربه','تجريب','تست','test','اسم','الاسم','معلم','معلمة','مدرس','مدرسه','مدرسة','استاذ','أستاذ','لا','لايوجد','يوجد','غير','معروف','اي','أي','شي','شيء','شئ','asd','qwe','abc','xxx','aaa','name','school','teacher','user','admin','none','null','مجهول','فلان','علان','سسس','ششش'];
+  function letters(x){ return (x.match(/[ء-يa-zA-Z]/g)||[]).length; }
+  function words(x){ return x.split(/\s+/).filter(function(w){ return letters(w)>0; }); }
+  function repeated(x){ return /([ء-يa-zA-Z])\1\1/.test(x); }
+  function lowVariety(w){ var l=w.replace(/[^ء-يa-zA-Z]/g,''); var u={}; for(var i=0;i<l.length;i++) u[l[i]]=1; return l.length>=2 && Object.keys(u).length<2; }
+  function allJunk(ws){ return ws.every(function(w){ return JUNK.indexOf(w.replace(/[^ء-يa-zA-Z]/g,'').toLowerCase())>=0; }); }
+  function norm(x){ return String(x||'').replace(/\s+/g,' ').trim(); }
+  function checkName(v){
+    v=norm(v); if(!v) return 'اكتب اسمك';
+    if(/[0-9٠-٩]/.test(v)) return 'الاسم لا يحتوي على أرقام';
+    if(/[^ء-يـa-zA-Z\s\.\/ً-ْ]/.test(v)) return 'الاسم يُكتب بالحروف فقط';
+    var ws=words(v.replace(TITLES,''));
+    var core=ws.filter(function(w){ return ['بن','بنت','ابن','إبن'].indexOf(w)<0; });
+    if(core.length<3) return 'اكتب اسمك الثلاثي (مثال: أحمد سالم البلوشي)';
+    if(ws.some(function(w){ return letters(w)<2; })) return 'في كلمة في الاسم حرف واحد — اكتب الاسم كامل';
+    if(letters(v)<6 || repeated(v) || ws.some(lowVariety) || allJunk(ws)) return 'الاسم غير صحيح — اكتب اسمك الحقيقي';
+    return '';
+  }
+  function checkSchool(v){
+    v=norm(v); if(!v) return 'اكتب اسم المدرسة';
+    var ws=words(v);
+    if(letters(v)<6) return 'اسم المدرسة قصير جداً — اكتبه كامل';
+    if(ws.length<2) return 'اكتب اسم المدرسة كامل (مثال: مدرسة السلام للتعليم الأساسي)';
+    if(!/(مدرسة|مدرسه|المدرسة|مدارس|مجمع|معهد|أكاديمية|اكاديمية|كلية|روضة|school|academy|college)/i.test(v)) return 'ابدأ بكلمة «مدرسة» ثم اسمها (مثال: مدرسة السلام للتعليم الأساسي)';
+    var rest=ws.filter(function(w){ return !/^(ال)?(مدرسة|مدرسه|مدارس|مجمع|معهد|أكاديمية|اكاديمية|كلية|روضة)$/.test(w) && !/^(school|academy|college)$/i.test(w); });
+    if(!rest.length || letters(rest.join(''))<3) return 'اكتب اسم المدرسة بعد كلمة «مدرسة» (مثال: مدرسة السلام)';
+    if(ws.some(function(w){ return letters(w)<2; })) return 'في كلمة في اسم المدرسة حرف واحد — اكتب الاسم كامل';
+    if(repeated(v) || ws.some(lowVariety) || allJunk(rest)) return 'اسم المدرسة غير صحيح';
+    return '';
+  }
+  function checkSubject(v){
+    v=norm(v); if(!v) return 'اكتب المادة';
+    var ws=words(v);
+    if(letters(v)<3 || repeated(v) || ws.some(lowVariety) || allJunk(ws)) return 'اكتب المادة بشكل صحيح (مثال: الرياضيات)';
+    return '';
+  }
+  window.gvCheckTeacher=function(d){ d=d||{}; return {name:checkName(d.name), school:checkSchool(d.school), subject:checkSubject(d.subject)}; };
+  function errEl(id){
+    var inp=document.getElementById(id); if(!inp) return null;
+    var e=document.getElementById(id+'-err');
+    if(!e){ e=document.createElement('div'); e.id=id+'-err'; e.style.cssText='color:#ff8a8a;font-size:13px;font-weight:700;margin:6px 0 10px;min-height:0;text-align:right;line-height:1.5'; inp.parentNode.insertBefore(e,inp.nextSibling); }
+    return e;
+  }
+  function show(id,msg){ var e=errEl(id), inp=document.getElementById(id); if(e) e.textContent=msg?('⚠️ '+msg):''; if(inp) inp.style.borderColor=msg?'#ff6b6b':''; }
+  function setup(){
+    var box=document.querySelector('#gate-screen .gate-box'); if(!box||box.getAttribute('data-gv')) return; box.setAttribute('data-gv','1');
+    var labs=box.querySelectorAll('label');
+    if(labs[1]) labs[1].textContent='المدرسة *'; if(labs[2]) labs[2].textContent='المادة *';
+    var n=document.getElementById('td-name'), sc=document.getElementById('td-school'), sb=document.getElementById('td-subject');
+    if(n) n.placeholder='اسمك الثلاثي';
+    if(sc) sc.placeholder='مثال: مدرسة السلام للتعليم الأساسي';
+    if(sb){ sb.placeholder='مثال: الرياضيات'; sb.setAttribute('list','gv-subjects');
+      var dl=document.createElement('datalist'); dl.id='gv-subjects';
+      ['الرياضيات','العلوم','الفيزياء','الكيمياء','الأحياء','اللغة العربية','اللغة الإنجليزية','الدراسات الاجتماعية','التربية الإسلامية','تقنية المعلومات','الفنون التشكيلية','الرياضة المدرسية','المهارات الحياتية'].forEach(function(x){ var o=document.createElement('option'); o.value=x; dl.appendChild(o); });
+      box.appendChild(dl); }
+    [['td-name',checkName],['td-school',checkSchool],['td-subject',checkSubject]].forEach(function(p){
+      var el=document.getElementById(p[0]); if(el) el.addEventListener('blur',function(){ if(el.value.trim()) show(p[0],p[1](el.value)); });
+    });
+    var note=document.createElement('div'); note.id='gv-note'; note.style.cssText='display:none;background:rgba(255,190,80,.12);border:1px solid rgba(255,190,80,.5);color:#ffd27a;border-radius:10px;padding:8px 10px;margin:6px 0 10px;font-size:14px;font-weight:700;text-align:right';
+    note.textContent='⚠️ بياناتك ناقصة أو غير صحيحة — من فضلك أكملها بشكل صحيح للمتابعة.';
+    var p=box.querySelector('p'); if(p) p.parentNode.insertBefore(note,p.nextSibling);
+  }
+  var _orig=window.saveTeacherData;
+  window.saveTeacherData=function(){
+    setup();
+    var d={name:(document.getElementById('td-name')||{}).value, school:(document.getElementById('td-school')||{}).value, subject:(document.getElementById('td-subject')||{}).value};
+    var r=gvCheckTeacher(d);
+    show('td-name',r.name); show('td-school',r.school); show('td-subject',r.subject);
+    if(r.name||r.school||r.subject){ var f=document.getElementById(r.name?'td-name':r.school?'td-school':'td-subject'); if(f) f.focus(); return; }
+    ['td-name','td-school','td-subject'].forEach(function(id){ var el=document.getElementById(id); if(el) el.value=norm(el.value); });
+    var nt=document.getElementById('gv-note'); if(nt) nt.style.display='none';
+    return _orig.apply(this,arguments);
+  };
+  var _origShow=window.showHub;
+  window.showHub=function(){
+    try{
+      var t=JSON.parse(localStorage.getItem(TEACHER_KEY)||'null');
+      if(t){ var r=gvCheckTeacher(t); if(r.name||r.school||r.subject){
+        setup(); editTeacherData();
+        var nt=document.getElementById('gv-note'); if(nt) nt.style.display='block';
+        show('td-name',r.name); show('td-school',r.school); show('td-subject',r.subject);
+        return;
+      } }
+    }catch(e){}
+    return _origShow.apply(this,arguments);
+  };
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',setup); else setup();
+})();
+/* ═══════ /التحقق من بيانات المعلم ═══════ */
+</script>
 </body>
 </html>
